@@ -109,8 +109,19 @@ jobs:
         run: |
           set -euo pipefail
           mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root < database/seeds/001_demo_data.sql
+          before=$(mysql -N -h 127.0.0.1 -u root -e "SELECT (SELECT COUNT(*) FROM portops.roles), (SELECT COUNT(*) FROM portops.locations), (SELECT COUNT(*) FROM portops.asset_categories), (SELECT COUNT(*) FROM portops.users), (SELECT COUNT(*) FROM portops.assets), (SELECT COUNT(*) FROM portops.damage_reports), (SELECT COUNT(*) FROM portops.work_orders), (SELECT COUNT(*) FROM portops.asset_condition_history), (SELECT COUNT(*) FROM portops.notifications)")
+          has_pm_table=$(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'portops' AND table_name = 'preventive_maintenance_plans'")
+          if [[ "$has_pm_table" -eq 1 ]]; then
+            before+=" $(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM portops.preventive_maintenance_plans")"
+          fi
           mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root < database/seeds/001_demo_data.sql
-          reports=$(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM portops.damage_reports WHERE report_code LIKE 'DEMO-REP-%'")
-          work_orders=$(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM portops.work_orders WHERE wo_code LIKE 'DEMO-WO-%'")
-          test "$reports" -eq 6
-          test "$work_orders" -eq 5
+          after=$(mysql -N -h 127.0.0.1 -u root -e "SELECT (SELECT COUNT(*) FROM portops.roles), (SELECT COUNT(*) FROM portops.locations), (SELECT COUNT(*) FROM portops.asset_categories), (SELECT COUNT(*) FROM portops.users), (SELECT COUNT(*) FROM portops.assets), (SELECT COUNT(*) FROM portops.damage_reports), (SELECT COUNT(*) FROM portops.work_orders), (SELECT COUNT(*) FROM portops.asset_condition_history), (SELECT COUNT(*) FROM portops.notifications)")
+          if [[ "$has_pm_table" -eq 1 ]]; then
+            after+=" $(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM portops.preventive_maintenance_plans")"
+          fi
+          if [[ "$before" != "$after" ]]; then
+            echo "Seed menambah baris saat dijalankan kedua kali."
+            echo "Jumlah sebelum: $before"
+            echo "Jumlah sesudah: $after"
+            exit 1
+          fi
