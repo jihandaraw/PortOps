@@ -76,3 +76,41 @@ jobs:
         run: npm ci
       - name: Build frontend
         run: npm run build
+
+  database-demo-seed:
+    name: MySQL migrations and demo seed
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: portops_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pportops_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Apply database migrations
+        env:
+          MYSQL_PWD: portops_ci
+        run: |
+          set -euo pipefail
+          for migration in database/migrations/*.sql; do
+            mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root < "$migration"
+          done
+      - name: Verify demo seed is repeatable
+        env:
+          MYSQL_PWD: portops_ci
+        run: |
+          set -euo pipefail
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root < database/seeds/001_demo_data.sql
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root < database/seeds/001_demo_data.sql
+          reports=$(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM portops.damage_reports WHERE report_code LIKE 'DEMO-REP-%'")
+          work_orders=$(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM portops.work_orders WHERE wo_code LIKE 'DEMO-WO-%'")
+          test "$reports" -eq 6
+          test "$work_orders" -eq 5
