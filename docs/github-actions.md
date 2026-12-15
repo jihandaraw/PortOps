@@ -1,22 +1,25 @@
 # GitHub Actions CI
 
-Workflow `.github/workflows/ci.yml` menjalankan tiga job terpisah pada setiap push ke `main`, `develop`, atau `feature/*`, dan setiap pull request ke `main` atau `develop`:
+Workflow `.github/workflows/ci.yml` sudah dipush ke repository GitHub. Push ke `main`, `develop`, dan `feature/*` menjalankan tiga job; Pull Request menuju `main` atau `develop` juga menjalankannya.
 
-1. **Go API:** membaca versi Go dari `backend/api/go.mod`, menjalankan `go test ./...`, `go vet ./...`, lalu `go build ./...`.
-2. **Notification Service:** memasang dependency persis dari lockfile dengan `npm ci`, lalu `npm test`.
-3. **React frontend:** memasang dependency dari lockfile dengan `npm ci`, lalu `npm run build`.
+1. **Go API:** `go test ./...`, `go vet ./...`, dan `go build ./...` menggunakan versi dari `backend/api/go.mod`.
+2. **Notification Service:** `npm ci` dan `npm test` di `services/notification`.
+3. **React frontend:** `npm ci` dan `npm run build` di `frontend`.
 
-`workflow_dispatch` juga memungkinkan workflow dijalankan manual dari tab Actions. Permission token workflow dibatasi ke `contents: read`; build dan test ini tidak membutuhkan secret karena test tidak menghubungi database.
-
-## Cara membaca workflow
-
-- `on` menentukan kapan CI berjalan.
-- `jobs` membagi pemeriksaan menjadi tiga runner independen.
-- `steps` menjalankan checkout, setup toolchain, instalasi lockfile, test, vet, dan build.
-- Cache npm/Go menggunakan lockfile/modfile untuk mempercepat eksekusi berikutnya.
+`workflow_dispatch` mengizinkan workflow dijalankan manual dari tab Actions. Permission `GITHUB_TOKEN` dibatasi ke `contents: read`; CI tidak memerlukan secret karena test tidak menghubungi database.
 
 ## Branch dan Pull Request
 
-Target workflow sudah mencakup branch `main`, `develop`, dan `feature/*`. Branch lokal aktif sekarang `main`, tetapi repository belum memiliki commit maupun remote GitHub. Setelah initial commit, buat branch `develop`, kemudian branch pekerjaan `feature/nama-fitur`. Buka Pull Request dari feature ke develop dan dari develop ke main sesuai kebijakan proyek.
+Repository remote adalah `origin` dan branch utama `main`. Alur kerja yang dituju:
 
-Workflow baru berjalan di GitHub setelah file ini masuk ke branch yang di-push. Belum ada deployment atau secret CI yang dikonfigurasi.
+1. Buat/pindah ke `develop` dari `main`.
+2. Buat branch `feature/nama-fitur` dari `develop`.
+3. Push feature branch; CI menjalankan job pada event `push`.
+4. Buka PR dari feature branch menuju `develop`; CI berjalan lagi pada event `pull_request`.
+5. Setelah review dan CI hijau, merge PR ke `develop`. PR `develop` ke `main` digunakan saat perubahan siap dirilis.
+
+Saat ini hanya branch `main` yang ada. Verifikasi workflow pada feature branch dan PR menuju `main` sedang dilakukan. Belum ada branch protection yang diatur.
+
+## Staging dan CD
+
+Keputusan proyek saat ini adalah **staging lokal tanpa hosting berbayar**. Deployment publik dan workflow CD belum dibuat. Docker Compose direncanakan untuk menjalankan stack lokal setelah Docker tersedia; sampai itu siap, service dijalankan dengan perintah lokal di README.

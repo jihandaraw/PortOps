@@ -76,3 +76,52 @@ jobs:
         run: npm ci
       - name: Build frontend
         run: npm run build
+
+  database-demo-seed:
+    name: MySQL migrations and demo seed
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: portops_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pportops_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+      - name: Apply database migrations
+        env:
+          MYSQL_PWD: portops_ci
+        run: |
+          set -euo pipefail
+          for migration in database/migrations/*.sql; do
+            mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root < "$migration"
+          done
+      - name: Verify demo seed is repeatable
+        env:
+          MYSQL_PWD: portops_ci
+        run: |
+          set -euo pipefail
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root < database/seeds/001_demo_data.sql
+          before=$(mysql -N -h 127.0.0.1 -u root -e "SELECT (SELECT COUNT(*) FROM portops.roles), (SELECT COUNT(*) FROM portops.locations), (SELECT COUNT(*) FROM portops.asset_categories), (SELECT COUNT(*) FROM portops.users), (SELECT COUNT(*) FROM portops.assets), (SELECT COUNT(*) FROM portops.damage_reports), (SELECT COUNT(*) FROM portops.work_orders), (SELECT COUNT(*) FROM portops.asset_condition_history), (SELECT COUNT(*) FROM portops.notifications)")
+          has_pm_table=$(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'portops' AND table_name = 'preventive_maintenance_plans'")
+          if [[ "$has_pm_table" -eq 1 ]]; then
+            before+=" $(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM portops.preventive_maintenance_plans")"
+          fi
+          mysql --default-character-set=utf8mb4 -h 127.0.0.1 -u root < database/seeds/001_demo_data.sql
+          after=$(mysql -N -h 127.0.0.1 -u root -e "SELECT (SELECT COUNT(*) FROM portops.roles), (SELECT COUNT(*) FROM portops.locations), (SELECT COUNT(*) FROM portops.asset_categories), (SELECT COUNT(*) FROM portops.users), (SELECT COUNT(*) FROM portops.assets), (SELECT COUNT(*) FROM portops.damage_reports), (SELECT COUNT(*) FROM portops.work_orders), (SELECT COUNT(*) FROM portops.asset_condition_history), (SELECT COUNT(*) FROM portops.notifications)")
+          if [[ "$has_pm_table" -eq 1 ]]; then
+            after+=" $(mysql -N -h 127.0.0.1 -u root -e "SELECT COUNT(*) FROM portops.preventive_maintenance_plans")"
+          fi
+          if [[ "$before" != "$after" ]]; then
+            echo "Seed menambah baris saat dijalankan kedua kali."
+            echo "Jumlah sebelum: $before"
+            echo "Jumlah sesudah: $after"
+            exit 1
+          fi

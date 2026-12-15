@@ -2,7 +2,7 @@
 
 # API utama PortOps
 
-API Go/Gin adalah pemilik business logic. Saat ini fondasi server dan pemeriksaan koneksi MySQL tersedia.
+API Go/Gin adalah REST API utama dan pemilik business logic PortOps. Backend terhubung ke MySQL dan menyediakan autentikasi berbasis sesi, role, operasi aset, laporan kerusakan, Work Order, catatan maintenance, dan pengiriman event notifikasi.
 
 ## Konfigurasi lokal
 
